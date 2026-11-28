@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
+import { getAllowedOrigins } from './config/cors';
 import { setupSwagger } from './config/swagger';
 import { globalErrorHandler } from './middlewares/error.middleware';
 import authRoutes from './routes/auth.routes';
@@ -10,10 +11,28 @@ import taskRoutes from './routes/task.routes';
 
 const app = express();
 
+// Behind a hosting platform's proxy, the real client address arrives in X-Forwarded-For.
+// TRUST_PROXY is the number of proxies in front of the app (1 on most platforms).
+// It is off by default: trusting that header without a proxy lets anyone fake an address
+// and get around the rate limiter.
+const trustedProxies = Number(process.env.TRUST_PROXY);
+if (trustedProxies > 0) {
+  app.set('trust proxy', trustedProxies);
+}
+
+const allowedOrigins = getAllowedOrigins(process.env.CORS_ORIGIN);
+
 app.use(cors({
-  origin: '*',
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  // Only the websites listed in CORS_ORIGIN may call the API from a browser.
+  // Requests without an Origin header (curl, server to server) are not browser
+  // cross-origin requests, so they pass. With the variable empty no website is allowed,
+  // which is fine in development because the Vite proxy makes the frontend requests
+  // same-origin.
+  origin: (origin, callback) => {
+    callback(null, !origin || allowedOrigins.includes(origin));
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
 app.use(helmet());
