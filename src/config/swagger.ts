@@ -32,13 +32,13 @@ const options: swaggerJsdoc.Options = {
         Error: {
           type: 'object',
           properties: {
-            status: {
-              type: 'string',
-              example: 'fail',
+            success: {
+              type: 'boolean',
+              example: false,
             },
             message: {
               type: 'string',
-              example: 'Resource not found or invalid input',
+              example: 'Task not found',
             },
           },
         },
