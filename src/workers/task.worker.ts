@@ -1,4 +1,5 @@
 import { Worker } from 'bullmq';
+import { getRedisConnection } from '../config/redis';
 import { sendTaskNotificationEmail } from '../services/email.service';
 
 const worker = new Worker(
@@ -17,10 +18,7 @@ const worker = new Worker(
     }
   },
   {
-    connection: {
-      host: process.env.REDIS_HOST || 'localhost',
-      port: Number(process.env.REDIS_PORT) || 6379,
-    },
+    connection: getRedisConnection(),
   }
 );
 
