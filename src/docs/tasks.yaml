@@ -1,37 +1,114 @@
+components:
+  schemas:
+    Task:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6b0d9e5dcf94bef38d3040ef
+        title:
+          type: string
+          maxLength: 120
+          example: Prepare the sprint demo
+        description:
+          type: string
+          maxLength: 1000
+          example: Slides and a short live walkthrough
+        status:
+          type: string
+          enum: [PENDING, IN_PROGRESS, COMPLETED, FAILED]
+          example: PENDING
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH]
+          example: MEDIUM
+        dueDate:
+          type: string
+          format: date-time
+          example: 2026-12-15T09:00:00.000Z
+        userId:
+          type: string
+          example: 6aea3eb2853b737912ea4388
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
 paths:
-  /api/v1/tasks:
+  /api/tasks:
     get:
-      summary: Get all tasks for the authenticated user
+      summary: List tasks
+      description: A regular user sees only their own tasks. An admin sees everyone's.
       tags: [Tasks]
       security:
         - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          description: Page size. The default is 10 and the maximum is 100.
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, IN_PROGRESS, COMPLETED, FAILED]
+        - in: query
+          name: priority
+          schema:
+            type: string
+            enum: [LOW, MEDIUM, HIGH]
+        - in: query
+          name: search
+          description: Case-insensitive search in the title.
+          schema:
+            type: string
       responses:
         '200':
-          description: List of tasks retrieved successfully
+          description: A page of tasks, newest first.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    id:
-                      type: string
-                      example: 60d0fe4f5311236168a109ca
-                    title:
-                      type: string
-                      example: Finish backend documentation
-                    description:
-                      type: string
-                      example: Write Swagger YAML files
-                    status:
-                      type: string
-                      example: pending
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 10
+                  total:
+                    type: integer
+                    example: 42
+                  totalPages:
+                    type: integer
+                    example: 5
+                  currentPage:
+                    type: integer
+                    example: 1
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
         '401':
-          description: Unauthorized (missing or invalid token)
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
     post:
-      summary: Create a new task
+      summary: Create a task
+      description: The task belongs to the logged-in user. A TASK_CREATED event is sent to the queue.
       tags: [Tasks]
       security:
         - BearerAuth: []
@@ -46,31 +123,234 @@ paths:
               properties:
                 title:
                   type: string
-                  example: Implement Redis queue
+                  maxLength: 120
+                  example: Prepare the sprint demo
                 description:
                   type: string
-                  example: Setup BullMQ workers for task processing
+                  maxLength: 1000
+                  example: Slides and a short live walkthrough
+                priority:
+                  type: string
+                  enum: [LOW, MEDIUM, HIGH]
+                  example: MEDIUM
+                dueDate:
+                  type: string
+                  format: date-time
+                  example: 2026-12-15T09:00:00.000Z
       responses:
         '201':
-          description: Task created successfully
+          description: The task was created.
           content:
             application/json:
               schema:
                 type: object
                 properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Task'
+        '400':
+          description: The title is missing or too long, or another field is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tasks/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        description: The task id.
+
+    get:
+      summary: Get one task
+      description: Someone else's task looks the same as a missing one (404), so ids cannot be probed.
+      tags: [Tasks]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The task.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Task'
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such task, or it belongs to someone else.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Edit a task
+      description: Only title, description, priority and dueDate can be changed. The status has its own endpoint.
+      tags: [Tasks]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  maxLength: 120
+                description:
+                  type: string
+                  maxLength: 1000
+                priority:
+                  type: string
+                  enum: [LOW, MEDIUM, HIGH]
+                dueDate:
+                  type: string
+                  format: date-time
+      responses:
+        '200':
+          description: The updated task.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Task'
+        '400':
+          description: A field is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such task, or it belongs to someone else.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Delete a task
+      tags: [Tasks]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The task was deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
                   message:
                     type: string
-                    example: Task created successfully
-                  task:
-                    type: object
-                    properties:
-                      id:
-                        type: string
-                        example: 60d0fe4f5311236168a109ca
-                      title:
-                        type: string
-                        example: Implement Redis queue
-        '400':
-          description: Validation error or missing title
+                    example: Task deleted successfully
         '401':
-          description: Unauthorized (missing or invalid token)
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such task, or it belongs to someone else.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tasks/{id}/status:
+    patch:
+      summary: Change the status of a task
+      description: A TASK_STATUS_CHANGED event is sent to the queue.
+      tags: [Tasks]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: The task id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [PENDING, IN_PROGRESS, COMPLETED, FAILED]
+                  example: IN_PROGRESS
+      responses:
+        '200':
+          description: The updated task.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Task status updated successfully
+                  data:
+                    $ref: '#/components/schemas/Task'
+        '400':
+          description: The status is missing or is not one of the allowed values.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such task, or it belongs to someone else.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'

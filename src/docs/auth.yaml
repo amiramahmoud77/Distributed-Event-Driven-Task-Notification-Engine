@@ -1,41 +1,8 @@
 paths:
-  /api/v1/auth/login:
+  /api/auth/signup:
     post:
-      summary: Login a user
-      tags: [Auth]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - email
-                - password
-              properties:
-                email:
-                  type: string
-                  example: user@example.com
-                password:
-                  type: string
-                  example: Secret123!
-      responses:
-        '200':
-          description: Login successful and returns JWT token
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  token:
-                    type: string
-                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVC...
-        '400':
-          description: Invalid credentials or missing fields
-
-  /api/v1/auth/register:
-    post:
-      summary: Register a new user
+      summary: Create an account
+      description: New accounts always get the role "user".
       tags: [Auth]
       requestBody:
         required: true
@@ -50,26 +17,107 @@ paths:
               properties:
                 name:
                   type: string
-                  example: John Doe
+                  example: Amira Mahmoud
                 email:
                   type: string
-                  example: user@example.com
+                  example: amira@example.com
                 password:
                   type: string
                   example: Secret123!
       responses:
         '201':
-          description: User registered successfully
+          description: Account created. Returns the user and a JWT token.
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  message:
-                    type: string
-                    example: User created successfully
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        example: 6aea3eb2853b737912ea4388
+                      name:
+                        type: string
+                        example: Amira Mahmoud
+                      email:
+                        type: string
+                        example: amira@example.com
+                      role:
+                        type: string
+                        example: user
                   token:
                     type: string
                     example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVC...
         '400':
-          description: Validation error or email already exists
+          description: A required field is missing, or the email is already registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/login:
+    post:
+      summary: Log in
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  example: amira@example.com
+                password:
+                  type: string
+                  example: Secret123!
+      responses:
+        '200':
+          description: Login succeeded. Returns the user and a JWT token.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        example: 6aea3eb2853b737912ea4388
+                      name:
+                        type: string
+                        example: Amira Mahmoud
+                      email:
+                        type: string
+                        example: amira@example.com
+                      role:
+                        type: string
+                        example: user
+                  token:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVC...
+        '400':
+          description: Email or password is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Wrong email or password.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
