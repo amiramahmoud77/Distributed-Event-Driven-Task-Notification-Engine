@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { swaggerSpec } from '../src/config/swagger';
+
+type Operation = { responses?: Record<string, unknown> };
+type Spec = {
+  paths: Record<string, Record<string, Operation>>;
+  components: { schemas: Record<string, { properties?: Record<string, unknown> }> };
+};
+
+const spec = swaggerSpec as unknown as Spec;
+
+// Every endpoint the API really has. If a route is added, renamed or removed,
+// this list and the docs have to change together.
+const documentedEndpoints: [string, string][] = [
+  ['post', '/api/auth/signup'],
+  ['post', '/api/auth/login'],
+  ['get', '/api/tasks'],
+  ['post', '/api/tasks'],
+  ['get', '/api/tasks/{id}'],
+  ['put', '/api/tasks/{id}'],
+  ['delete', '/api/tasks/{id}'],
+  ['patch', '/api/tasks/{id}/status'],
+];
+
+describe('the API documentation', () => {
+  it.each(documentedEndpoints)('documents %s %s', (method, path) => {
+    expect(spec.paths[path]?.[method]).toBeDefined();
+  });
+
+  it('does not document paths that do not exist', () => {
+    const paths = Object.keys(spec.paths);
+
+    expect(paths.filter((path) => path.startsWith('/api/v1'))).toEqual([]);
+    expect(paths).toHaveLength(5);
+  });
+
+  it('describes the 401 response of every task endpoint', () => {
+    const taskPaths = Object.keys(spec.paths).filter((path) => path.startsWith('/api/tasks'));
+
+    for (const path of taskPaths) {
+      for (const operation of Object.values(spec.paths[path])) {
+        if (operation && typeof operation === 'object' && 'responses' in operation) {
+          expect(operation.responses).toHaveProperty('401');
+        }
+      }
+    }
+  });
+
+  it('describes errors the way the API returns them', () => {
+    const errorProperties = Object.keys(spec.components.schemas.Error.properties ?? {});
+
+    expect(errorProperties).toEqual(['success', 'message']);
+  });
+});
