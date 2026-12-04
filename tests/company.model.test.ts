@@ -2,13 +2,23 @@ import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import { COMPANY_NAME_MAX_LENGTH, Company } from '../src/models/company.model';
 
+type FieldErrors = Record<string, { message: string }>;
+
+// Returns the validation errors by field name, or undefined when the data is valid.
+const validationErrors = async (data: object): Promise<FieldErrors | undefined> => {
+  try {
+    await new Company(data).validate();
+    return undefined;
+  } catch (error) {
+    return (error as { errors: FieldErrors }).errors;
+  }
+};
+
 const validCompany = () => ({ name: 'Acme', ownerId: new Types.ObjectId() });
 
 describe('Company model', () => {
-  it('accepts a name and an owner', () => {
-    const company = new Company(validCompany());
-
-    expect(company.validateSync()).toBeUndefined();
+  it('accepts a name and an owner', async () => {
+    expect(await validationErrors(validCompany())).toBeUndefined();
   });
 
   it('removes spaces around the name', () => {
@@ -17,29 +27,30 @@ describe('Company model', () => {
     expect(company.name).toBe('Acme');
   });
 
-  it('requires a name', () => {
-    const company = new Company({ ownerId: new Types.ObjectId() });
+  it('requires a name', async () => {
+    const errors = await validationErrors({ ownerId: new Types.ObjectId() });
 
-    expect(company.validateSync()?.errors.name).toBeDefined();
+    expect(errors?.name).toBeDefined();
   });
 
-  it('rejects a name that is only spaces', () => {
-    const company = new Company({ ...validCompany(), name: '   ' });
+  it('rejects a name that is only spaces', async () => {
+    const errors = await validationErrors({ ...validCompany(), name: '   ' });
 
-    expect(company.validateSync()?.errors.name).toBeDefined();
+    expect(errors?.name).toBeDefined();
   });
 
-  it('rejects a name that is too long, with a clear message', () => {
-    const company = new Company({ ...validCompany(), name: 'a'.repeat(COMPANY_NAME_MAX_LENGTH + 1) });
+  it('rejects a name that is too long, with a clear message', async () => {
+    const errors = await validationErrors({
+      ...validCompany(),
+      name: 'a'.repeat(COMPANY_NAME_MAX_LENGTH + 1),
+    });
 
-    expect(company.validateSync()?.errors.name?.message).toBe(
-      `Name must be at most ${COMPANY_NAME_MAX_LENGTH} characters`
-    );
+    expect(errors?.name.message).toBe(`Name must be at most ${COMPANY_NAME_MAX_LENGTH} characters`);
   });
 
-  it('requires an owner', () => {
-    const company = new Company({ name: 'Acme' });
+  it('requires an owner', async () => {
+    const errors = await validationErrors({ name: 'Acme' });
 
-    expect(company.validateSync()?.errors.ownerId).toBeDefined();
+    expect(errors?.ownerId).toBeDefined();
   });
 });
