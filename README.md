@@ -1,129 +1,139 @@
-# 🌟 Distributed Event-Driven Task & Notification Engine
+# Task Engine
 
-> An enterprise-grade, event-driven system built with Node.js, Express, TypeScript, MongoDB, and BullMQ for asynchronous task processing and automated email notifications, with a React + Vite dashboard.
+A task manager API with a React dashboard. When a task is created or changes, the API puts an event on a queue and a background worker sends the email, so a request never waits for the mail server.
+
+The project is growing into a project manager with deadline forecasting. See the [roadmap](#roadmap).
 
 ---
 
-## 🛠️ Tech Stack & Architecture
+## Tech stack
 
 **Backend**
-- **Runtime & Language:** Node.js, TypeScript
-- **Framework:** Express.js
-- **Database:** MongoDB & Mongoose (with User association & Task ownership)
-- **Queue & Event Broker:** BullMQ & Redis (Asynchronous event-driven architecture)
-- **Authentication:** JWT-based Auth with Role-Based Access Control (RBAC)
-- **Security & Logging:** Helmet (HTTP Security Headers), Express Rate Limit, Winston (Centralized Logging)
-- **Email Service:** Nodemailer for automated background notifications
-- **API Documentation:** OpenAPI 3.0 / Swagger UI (Modular YAML architecture)
+- Node.js and TypeScript, with Express
+- MongoDB and Mongoose
+- BullMQ and Redis for the event queue
+- JWT authentication with roles (admin and user)
+- Helmet, Express Rate Limit, and Winston for security and logging
+- Nodemailer for email notifications
+- OpenAPI 3.0 and Swagger UI, with the docs split into YAML files under `src/docs/`
+- Vitest and Supertest for tests, using an in-memory MongoDB
 
 **Frontend**
-- **Framework:** React + TypeScript, built with Vite
-- **Styling:** Tailwind CSS, lucide-react icons
-- **Features:** Signup / Login screens, dashboard, light & dark mode
-- **API access:** relative `/api/*` calls, forwarded to the backend by the Vite dev proxy
+- React and TypeScript, built with Vite
+- Tailwind CSS and lucide-react icons
+- Calls `/api/*` with relative paths, and the Vite dev proxy forwards them to the backend
 
 **DevOps**
-- Docker & Docker Compose (multi-container orchestration)
-- GitHub Actions & Docker Hub integration (CI/CD)
+- Docker and Docker Compose
+- GitHub Actions for build, tests, and publishing the image to Docker Hub
 
 ---
 
-## 🌟 Key Features Implemented
+## What is included
 
-| Feature | Description | Status |
-| :--- | :--- | :--- |
-| **Authentication & RBAC** | Secure JWT authentication with role-based access control (Admin / User). | ✅ Completed |
-| **Task CRUD Operations** | Full lifecycle management of tasks linked to specific users. | ✅ Completed |
-| **Filtering, Search & Pagination** | Advanced query filtering by status/priority, regex title search, and pagination. | ✅ Completed |
-| **Task Status Workflow** | Dedicated state transition management (`pending`, `in-progress`, `completed`, `cancelled`). | ✅ Completed |
-| **Event-Driven Architecture** | Decoupled background processing using BullMQ for asynchronous task events. | ✅ Completed |
-| **Automated Notifications** | Background workers processing queue events to dispatch instant email notifications. | ✅ Completed |
-| **Global Error Handling & Logging** | Centralized error management with custom operational classes and Winston persistent logging (`logs/`). | ✅ Completed |
-| **Security & Rate Limiting** | Helmet HTTP headers and Express Rate Limit to prevent DDoS/Brute-force attacks. | ✅ Completed |
-| **Docker Containerization** | Fully containerized environment (API, frontend, MongoDB, Redis) with Docker Compose. | ✅ Completed |
-| **CI/CD Automation Pipeline** | Automated build verification, TypeScript compilation checks, and continuous deployment to Docker Hub. | ✅ Completed |
-| **API Documentation** | OpenAPI 3.0 / Swagger documentation using modular YAML files (`/api-docs`). | ✅ Completed |
-| **Web Dashboard** | React + Vite frontend with signup, login, and a dashboard. | ✅ Completed |
+- **Authentication and roles:** signup and login with JWT. An admin can see and delete every task, and a user sees only their own.
+- **Tasks:** create, list, read, edit, and delete. A task belongs to the user who created it, and someone else's task looks like a missing one (404).
+- **Filtering, search, and pagination:** filter by status and priority, search by title, and page through results (10 per page by default, at most 100).
+- **Status workflow:** a task is `PENDING`, `IN_PROGRESS`, `COMPLETED`, or `FAILED`, and the status has its own endpoint.
+- **Events and notifications:** creating a task or changing its status sends an event to the queue, and a worker sends the email.
+- **Error handling and logging:** one error handler, and Winston logs. In development they go to the console and to files in `logs/`. In production they are printed to the console as JSON, so the hosting platform can collect them.
+- **Security:** Helmet headers, rate limiting, a CORS allowlist, and support for running behind a proxy.
+- **API docs:** Swagger UI at `/api-docs`, checked by a test so it cannot drift away from the real routes.
+- **Dashboard:** signup and login, a task list with filters, search, and sorting, creating tasks, changing their status, deleting them, and light and dark mode.
 
 ---
 
-## 🌐 Access URLs (when running via Docker)
+## Access URLs (when running with Docker)
 
 | Service | URL |
 | :--- | :--- |
-| **Frontend (Vite)** | http://localhost:5173 |
-| **Backend API** | http://localhost:5001 |
-| **Swagger Docs** | http://localhost:5001/api-docs |
-| **MongoDB (from host, e.g. Compass)** | `mongodb://127.0.0.1:27018` |
-| **Redis (from host)** | `127.0.0.1:6379` |
+| Frontend (Vite) | http://localhost:5173 |
+| Backend API | http://localhost:5001 |
+| Swagger docs | http://localhost:5001/api-docs |
+| Health check | http://localhost:5001/health |
+| MongoDB (from the host, for example Compass) | `mongodb://127.0.0.1:27018` |
+| Redis (from the host) | `127.0.0.1:6379` |
 
 ---
 
-## 🔌 Auth Endpoints
+## API endpoints
+
+All task endpoints need an `Authorization: Bearer <token>` header. The full request and response shapes are in Swagger.
+
+**Auth**
 
 | Method | Path | Description |
 | :--- | :--- | :--- |
-| `POST` | `/api/auth/signup` | Register a new user (`name`, `email`, `password`) |
+| `POST` | `/api/auth/signup` | Register (`name`, `email`, `password`) and receive a JWT |
 | `POST` | `/api/auth/login` | Log in (`email`, `password`) and receive a JWT |
 
-> From the frontend, call these as relative paths (`/api/auth/login`). In Docker, Vite forwards `/api/*` to the `app` service.
+**Tasks**
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/tasks` | List tasks. Query: `page`, `limit`, `status`, `priority`, `search` |
+| `POST` | `/api/tasks` | Create a task (`title` is required) |
+| `GET` | `/api/tasks/{id}` | Get one task |
+| `PUT` | `/api/tasks/{id}` | Edit title, description, priority, or due date |
+| `PATCH` | `/api/tasks/{id}/status` | Change the status |
+| `DELETE` | `/api/tasks/{id}` | Delete a task |
+
+**Other**
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Answers 200 when the app is up and the database is connected |
 
 ---
 
-## 🔄 Event-Driven Flow (BullMQ Workflow)
+## Event flow
 
-1. **User Action:** A user creates, updates, or changes the status of a task via the API.
-2. **Event Dispatch:** The controller pushes an event payload (`TASK_CREATED`, `TASK_UPDATED`, `TASK_STATUS_CHANGED`) to the Redis-backed BullMQ queue.
-3. **Background Worker:** The dedicated `task.worker.ts` picks up the job asynchronously.
-4. **Notification Dispatch:** The worker triggers the email service to notify the user instantly without blocking the main event loop.
+1. A user creates a task or changes its status through the API.
+2. The controller adds an event (`TASK_CREATED`, `TASK_UPDATED`, or `TASK_STATUS_CHANGED`) to the BullMQ queue in Redis.
+3. The worker in `task.worker.ts` picks the job up in the background.
+4. The worker calls the email service, which notifies the task owner.
+
+The worker runs inside the API process. On a host that puts idle services to sleep, queued emails wait until the service wakes up.
 
 ---
 
-## 🐳 Docker & Containerization (DevOps Guide)
+## Environment variables
 
-The whole stack runs with a single command, without installing MongoDB or Redis locally.
+Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
 
-### 📦 Services Breakdown
+| Variable | Needed | Description |
+| :--- | :--- | :--- |
+| `JWT_SECRET` | Yes | A long random value. The app does not start without it. |
+| `MONGO_URI` | No | MongoDB address. Defaults to a local database. |
+| `REDIS_HOST`, `REDIS_PORT` | No | Redis address. Default `localhost` and `6379`. |
+| `REDIS_USERNAME`, `REDIS_PASSWORD` | No | Needed for a managed Redis such as Redis Cloud. |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` | No | SMTP settings. Without them, notification emails fail and the failure is logged. |
+| `CORS_ORIGIN` | No | Websites allowed to call the API from a browser, separated by commas. |
+| `TRUST_PROXY` | No | Number of proxies in front of the app (1 on most hosting platforms). |
+| `API_PUBLIC_URL` | No | Public address of the API, shown in Swagger. Defaults to `http://localhost:5000`. |
+| `PORT` | No | Port the API listens on. Default `5000`. |
+| `JWT_EXPIRES_IN` | No | Token lifetime. Default `1d`. |
 
-1. **`app` (Node.js & TypeScript API)**
-   - Built from the root `Dockerfile` (`node:20-alpine`).
-   - Connects to MongoDB and Redis inside the Docker network.
-   - Exposed on host port `5001` (`5001:5000`) to avoid local port conflicts.
-2. **`frontend` (React + Vite)**
-   - Built from `Dockerfile.frontend`, which copies only the `frontend/` folder.
-   - Runs the Vite dev server on port `5173`.
-   - `VITE_API_PROXY=http://app:5000` tells Vite where to forward `/api/*` requests inside the Docker network.
-3. **`mongo` (Database)**
-   - Official `mongo:7` image with a named volume (`mongo_data`) so data persists across restarts.
-   - Exposed on host port `27018` (mapped to `27017` inside the container) to avoid clashing with a local MongoDB.
-4. **`redis` (Broker & Queue)**
-   - `redis:7-alpine`, powers BullMQ background jobs.
+To generate a `JWT_SECRET`:
 
-### 🛡️ Database Health Checks & Startup Reliability
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
-- The `mongo` container has a health check (`mongosh` ping) that confirms the database is responsive.
-- The `app` service uses `condition: service_healthy` in `depends_on`, so Node.js starts only after MongoDB is ready.
+---
 
-### 🚀 How to Run with Docker
+## Run with Docker
 
-1. Make sure Docker Desktop is running.
-2. Create your `.env` file at the repository root from the example, then set real values:
+The whole stack starts with one command, and you do not need MongoDB or Redis installed.
+
+1. Start Docker Desktop.
+2. Create your `.env` from the example, then set `JWT_SECRET` and the email settings:
 
    ```bash
    cp .env.example .env
    ```
 
-   ```env
-   PORT=5000
-   MONGO_URI=mongodb://mongo:27017/task-engine
-   REDIS_HOST=redis
-   REDIS_PORT=6379
-   JWT_SECRET=your_super_secret_jwt_key_here
-   ```
-
-   Email settings for Nodemailer are listed in `.env.example`.
-
-3. Start everything in detached mode:
+3. Start everything:
 
    ```bash
    docker-compose up -d --build
@@ -133,30 +143,40 @@ The whole stack runs with a single command, without installing MongoDB or Redis 
 
    ```bash
    docker-compose ps
-   docker-compose logs frontend --tail 20
    docker-compose logs app --tail 20
    ```
 
 5. Open http://localhost:5173, create an account, and log in.
 
-To stop everything (data is kept in the `mongo_data` volume):
+To stop everything (the data stays in the `mongo_data` volume):
 
 ```bash
 docker-compose down
 ```
 
+### Services
+
+| Service | Image | Notes |
+| :--- | :--- | :--- |
+| `app` | Built from the root `Dockerfile` | The API and the worker, on host port `5001`. This is a development image that runs `tsx watch`. |
+| `frontend` | Built from `Dockerfile.frontend` | The Vite dev server on port `5173`. `VITE_API_PROXY=http://app:5000` tells it where to forward `/api/*`. |
+| `mongo` | `mongo:7` | A named volume keeps the data. Host port `27018`. |
+| `redis` | `redis:7-alpine` | Runs the BullMQ queue. |
+
+`mongo` has a health check, and `app` waits for it (`condition: service_healthy`), so the API starts only after the database is ready.
+
 ---
 
-## 💻 Local Development (without Docker)
+## Run without Docker
 
-**Backend** (needs MongoDB and Redis running locally):
+Backend (needs MongoDB and Redis running locally):
 
 ```bash
 npm install
 npm run dev:server
 ```
 
-**Frontend:**
+Frontend:
 
 ```bash
 cd frontend
@@ -164,52 +184,81 @@ npm install
 npm run dev
 ```
 
-Outside Docker, the Vite proxy defaults to `http://localhost:5000`. To point it elsewhere, set `VITE_API_PROXY` before starting Vite.
+Outside Docker the Vite proxy points to `http://localhost:5000`. Set `VITE_API_PROXY` before starting Vite to change it.
 
 ---
 
-## 🧯 Troubleshooting
+## Tests
+
+```bash
+npm test                  # backend
+cd frontend && npm test   # frontend
+```
+
+Backend tests use an in-memory MongoDB (`mongodb-memory-server`), and the queue is replaced by a mock, so they need no running services.
+
+---
+
+## Production image
+
+`Dockerfile.prod` is a multi-stage build made for deployment:
+
+- Stage 1 installs everything and compiles TypeScript.
+- Stage 2 installs only production packages and copies the compiled code.
+- The app runs as the `node` user, not as root, with `node dist/server.js`.
+- The OpenAPI files in `src/docs/` are copied in, because Swagger reads them at runtime.
+- A `HEALTHCHECK` calls `/health`.
+
+Build and run it:
+
+```bash
+docker build -f Dockerfile.prod -t task-engine-prod .
+docker run -p 5000:5000 --env-file .env task-engine-prod
+```
+
+In production set `NODE_ENV=production`. A hosting platform can use `/health` as its health check path.
+
+---
+
+## Continuous integration
+
+GitHub Actions runs on every push and pull request to `main`:
+
+1. **build-and-test:** installs dependencies, compiles with `tsc`, and runs the backend tests (Node 22).
+2. **frontend:** type-checks and builds the frontend, and runs its tests.
+3. **docker-publish:** after both pass on a push to `main`, builds the Docker image and pushes it to Docker Hub with the repository secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD`.
+
+---
+
+## API documentation
+
+Swagger UI at http://localhost:5001/api-docs, written as YAML files in `src/docs/`:
+
+- `auth.yaml`: signup and login
+- `tasks.yaml`: the task endpoints and the `Task` schema
+
+A test checks that every real endpoint is documented, so the docs and the routes stay in step.
+
+---
+
+## Troubleshooting
 
 | Problem | Fix |
 | :--- | :--- |
 | `failed to connect to the docker API` | Docker Desktop is not running. Start it and wait until it is ready. |
-| `ports are not available: ... 27017` | Another process holds the port. The compose file already maps Mongo to `27018`; if it persists, restart Docker Desktop (`wsl --shutdown`, then reopen it). |
-| Red squiggles in VS Code on every JSX tag | Local `node_modules` are missing. Run `npm install` inside `frontend/`, then restart the TS server. Docker is not affected. |
-| Frontend loads but login/signup fails | Check `docker-compose logs app`, and confirm `VITE_API_PROXY` is set on the `frontend` service. |
+| `ports are not available: ... 27017` | Another process holds the port. Compose already maps Mongo to `27018`. If it persists, restart Docker Desktop (`wsl --shutdown`, then reopen it). |
+| Red squiggles on every JSX tag in VS Code | Local `node_modules` are missing. Run `npm install` inside `frontend/`, then restart the TS server. Docker is not affected. |
+| The frontend loads but login or signup fails | Check `docker-compose logs app`, and confirm `VITE_API_PROXY` is set on the `frontend` service. |
+| The API exits right away with `JWT_SECRET is not set` | Add `JWT_SECRET` to `.env`. |
 
 ---
 
-## Continuous Integration & Continuous Deployment (CI/CD)
+## Roadmap
 
-The project uses **GitHub Actions** for an automated CI/CD pipeline.
+Planned, not built yet:
 
-```
-[ Push / Merge to main ]
-│
-├──> 1. CI Phase: Run Automated Build & TypeScript Checks (tsc)
-│
-└──> 2. CD Phase: Authenticate with Docker Hub
-     │
-     └──> Build Docker Image & Push to Docker Hub (`<username>/task-engine:latest`)
-```
-
-### ⚙️ Pipeline Lifecycle & Automation Mechanics
-
-1. **Continuous Integration (CI):**
-   - Triggers on any `push` or `pull_request` targeting `main`.
-   - Sets up a clean Node.js environment, installs dependencies via `npm ci`, and runs `npm run build` (`tsc`) to catch compilation errors before merging.
-2. **Continuous Deployment (CD):**
-   - Runs after CI passes on a push/merge to `main`.
-   - Authenticates with Docker Hub using encrypted repository secrets (`DOCKER_USERNAME` and `DOCKER_PASSWORD`).
-   - Builds the production Docker image and publishes it to Docker Hub.
-
----
-
-## 📄 API Documentation (Swagger)
-
-Interactive OpenAPI 3.0 documentation, structured as modular YAML files under `src/docs/`.
-
-- **Access URL (when running via Docker):** http://localhost:5001/api-docs
-- **Documented Modules:**
-  - **Auth (`auth.yaml`):** User registration and login
-  - **Tasks (`tasks.yaml`):** Task creation and retrieval with JWT Bearer authentication
+- Companies, with users who belong to a company
+- Projects with start and end dates, and teams
+- Task assignees and time estimates
+- A forecast that answers "will we finish on time?"
+- A separate worker service
