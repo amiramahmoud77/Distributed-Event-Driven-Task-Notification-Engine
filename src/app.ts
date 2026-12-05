@@ -9,6 +9,7 @@ import { globalErrorHandler } from './middlewares/error.middleware';
 import authRoutes from './routes/auth.routes';
 import taskRoutes from './routes/task.routes';
 import companyRoutes from './routes/company.routes';
+import projectRoutes from './routes/project.routes';
 
 const app = express();
 
@@ -67,6 +68,7 @@ app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/companies', companyRoutes);
+app.use('/api/projects', projectRoutes);
 
 setupSwagger(app);
 
