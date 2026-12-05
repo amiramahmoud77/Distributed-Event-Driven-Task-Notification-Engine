@@ -19,6 +19,31 @@ components:
         updatedAt:
           type: string
           format: date-time
+    CompanyMember:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6aea3eb2853b737912ea4388
+        name:
+          type: string
+          example: Amira
+        email:
+          type: string
+          example: amira@example.com
+        role:
+          type: string
+          enum: [admin, user]
+          example: user
+    CompanyWithMembers:
+      allOf:
+        - $ref: '#/components/schemas/Company'
+        - type: object
+          properties:
+            members:
+              type: array
+              items:
+                $ref: '#/components/schemas/CompanyMember'
 
 paths:
   /api/companies:
@@ -70,6 +95,41 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: The user already belongs to a company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/companies/me:
+    get:
+      summary: Get my company
+      description: >
+        Returns the company of the logged-in user, with its members (name, email, and role).
+        The company is read from the database, so it works with a token issued before the user joined.
+      tags: [Companies]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The company and its members.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/CompanyWithMembers'
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: The user does not belong to a company.
           content:
             application/json:
               schema:
