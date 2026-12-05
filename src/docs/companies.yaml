@@ -1,0 +1,68 @@
+components:
+  schemas:
+    Company:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6b0d9e5dcf94bef38d3040ef
+        name:
+          type: string
+          maxLength: 80
+          example: Acme
+        ownerId:
+          type: string
+          example: 6aea3eb2853b737912ea4388
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+paths:
+  /api/companies:
+    post:
+      summary: Create a company
+      description: The logged-in user becomes the owner of the company.
+      tags: [Companies]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+                  example: Acme
+      responses:
+        '201':
+          description: The company was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Company'
+        '400':
+          description: The name is missing, empty, or longer than 80 characters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
