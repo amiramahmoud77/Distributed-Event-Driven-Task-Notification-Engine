@@ -24,7 +24,9 @@ paths:
   /api/companies:
     post:
       summary: Create a company
-      description: The logged-in user becomes the owner of the company.
+      description: >
+        The logged-in user becomes the owner of the company and joins it.
+        A user can belong to only one company, so a second request gets a 409.
       tags: [Companies]
       security:
         - BearerAuth: []
@@ -62,6 +64,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The user already belongs to a company.
           content:
             application/json:
               schema:
