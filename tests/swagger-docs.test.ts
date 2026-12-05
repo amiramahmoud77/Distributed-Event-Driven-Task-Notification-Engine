@@ -22,6 +22,7 @@ const documentedEndpoints: [string, string][] = [
   ['patch', '/api/tasks/{id}/status'],
   ['post', '/api/companies'],
   ['get', '/api/companies/me'],
+  ['post', '/api/companies/me/members'],
 ];
 
 // Endpoints behind a login must describe the 401 response.
