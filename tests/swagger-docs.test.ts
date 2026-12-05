@@ -23,10 +23,11 @@ const documentedEndpoints: [string, string][] = [
   ['post', '/api/companies'],
   ['get', '/api/companies/me'],
   ['post', '/api/companies/me/members'],
+  ['post', '/api/projects'],
 ];
 
 // Endpoints behind a login must describe the 401 response.
-const protectedPrefixes = ['/api/tasks', '/api/companies'];
+const protectedPrefixes = ['/api/tasks', '/api/companies', '/api/projects'];
 
 describe('the API documentation', () => {
   it.each(documentedEndpoints)('documents %s %s', (method, path) => {

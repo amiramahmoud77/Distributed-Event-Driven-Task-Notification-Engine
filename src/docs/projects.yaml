@@ -1,0 +1,98 @@
+components:
+  schemas:
+    Project:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6b0d9e5dcf94bef38d3040ef
+        name:
+          type: string
+          maxLength: 80
+          example: Website redesign
+        companyId:
+          type: string
+          example: 6aea3eb2853b737912ea4388
+        startDate:
+          type: string
+          format: date-time
+          example: 2026-01-01T00:00:00.000Z
+        endDate:
+          type: string
+          format: date-time
+          example: 2026-03-01T00:00:00.000Z
+        createdBy:
+          type: string
+          example: 6aea3eb2853b737912ea4388
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+paths:
+  /api/projects:
+    post:
+      summary: Create a project
+      description: >
+        Creates a project in the company of the logged-in user. The company and the creator
+        come from the user, so they cannot be set in the request. Any member of the company
+        can create a project. The end date must not be before the start date.
+      tags: [Projects]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - startDate
+                - endDate
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+                  example: Website redesign
+                startDate:
+                  type: string
+                  format: date
+                  example: 2026-01-01
+                endDate:
+                  type: string
+                  format: date
+                  example: 2026-03-01
+      responses:
+        '201':
+          description: The project was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Project'
+        '400':
+          description: A field is missing or invalid, or the end date is before the start date.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The user does not belong to a company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
