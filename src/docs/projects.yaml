@@ -33,6 +33,46 @@ components:
 
 paths:
   /api/projects:
+    get:
+      summary: List my company's projects
+      description: >
+        Returns the projects of the company of the logged-in user, the nearest end date first.
+        The company comes from the user, so projects of another company are never returned,
+        whatever is sent in the query string.
+      tags: [Projects]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The projects of the company.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 2
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Project'
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The user does not belong to a company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
     post:
       summary: Create a project
       description: >
