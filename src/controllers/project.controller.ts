@@ -30,3 +30,22 @@ export const createProject = async (req: Request, res: Response): Promise<void> 
     sendError(res, error);
   }
 };
+
+// List the projects of the company of the logged-in user, the nearest deadline first.
+// Like creating a project, the company comes from the user and never from the request.
+export const listProjects = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = await User.findById(req.user?.id);
+
+    if (!user?.companyId) {
+      res.status(403).json({ success: false, message: 'Join or create a company to see its projects' });
+      return;
+    }
+
+    const projects = await Project.find({ companyId: user.companyId }).sort({ endDate: 1, name: 1 });
+
+    res.status(200).json({ success: true, count: projects.length, data: projects });
+  } catch (error) {
+    sendError(res, error);
+  }
+};
