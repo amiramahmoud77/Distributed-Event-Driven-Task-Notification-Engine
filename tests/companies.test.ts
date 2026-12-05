@@ -31,6 +31,14 @@ const signup = async (email: string) => {
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
+const createCompany = (token: string, name = 'Acme') =>
+  request(app).post('/api/companies').set(bearer(token)).send({ name });
+
+const companyIdOf = async (userId: string) => {
+  const user = await User.findById(userId);
+  return user?.companyId?.toString();
+};
+
 describe('POST /api/companies', () => {
   it('creates a company owned by the logged-in user', async () => {
     const owner = await signup('owner@example.com');
@@ -96,5 +104,55 @@ describe('POST /api/companies', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/at most 80/);
+  });
+});
+
+describe('a user and their company', () => {
+  it('makes the creator a member of the new company', async () => {
+    const owner = await signup('owner@example.com');
+
+    const res = await createCompany(owner.token);
+
+    expect(await companyIdOf(owner.id)).toBe(res.body.data._id);
+  });
+
+  it('does not link the user when the request is rejected', async () => {
+    const owner = await signup('owner@example.com');
+
+    await request(app).post('/api/companies').set(bearer(owner.token)).send({});
+
+    expect(await companyIdOf(owner.id)).toBeUndefined();
+  });
+
+  it('refuses a second company for the same user', async () => {
+    const owner = await signup('owner@example.com');
+    const first = await createCompany(owner.token, 'First');
+
+    const second = await createCompany(owner.token, 'Second');
+
+    expect(second.status).toBe(409);
+    expect(await Company.countDocuments()).toBe(1);
+    expect(await companyIdOf(owner.id)).toBe(first.body.data._id);
+  });
+
+  it('lets different users each create their own company', async () => {
+    const first = await signup('first@example.com');
+    const second = await signup('second@example.com');
+
+    const firstResult = await createCompany(first.token, 'First');
+    const secondResult = await createCompany(second.token, 'Second');
+
+    expect(firstResult.status).toBe(201);
+    expect(secondResult.status).toBe(201);
+    expect(await Company.countDocuments()).toBe(2);
+  });
+
+  it('creates only one company when two requests arrive together', async () => {
+    const owner = await signup('owner@example.com');
+
+    const results = await Promise.all([createCompany(owner.token, 'A'), createCompany(owner.token, 'B')]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(await Company.countDocuments()).toBe(1);
   });
 });
