@@ -35,12 +35,6 @@ const projectSchema = new Schema<IProject>(
     endDate: {
       type: Date,
       required: true,
-      validate: {
-        validator: function (this: IProject, value: Date) {
-          return !this.startDate || value >= this.startDate;
-        },
-        message: 'End date must not be before the start date',
-      },
     },
     // The user who created the project.
     createdBy: {
@@ -53,5 +47,13 @@ const projectSchema = new Schema<IProject>(
     timestamps: true,
   }
 );
+
+// The deadline cannot come before the start. Both dates are needed for this check,
+// so it runs on the whole document and reports the error on the end date.
+projectSchema.pre('validate', function () {
+  if (this.startDate && this.endDate && this.endDate < this.startDate) {
+    this.invalidate('endDate', 'End date must not be before the start date');
+  }
+});
 
 export const Project = model<IProject>('Project', projectSchema);
