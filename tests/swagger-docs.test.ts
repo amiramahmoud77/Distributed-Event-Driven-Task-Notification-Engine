@@ -20,7 +20,11 @@ const documentedEndpoints: [string, string][] = [
   ['put', '/api/tasks/{id}'],
   ['delete', '/api/tasks/{id}'],
   ['patch', '/api/tasks/{id}/status'],
+  ['post', '/api/companies'],
 ];
+
+// Endpoints behind a login must describe the 401 response.
+const protectedPrefixes = ['/api/tasks', '/api/companies'];
 
 describe('the API documentation', () => {
   it.each(documentedEndpoints)('documents %s %s', (method, path) => {
@@ -29,15 +33,18 @@ describe('the API documentation', () => {
 
   it('does not document paths that do not exist', () => {
     const paths = Object.keys(spec.paths);
+    const expectedPaths = new Set(documentedEndpoints.map(([, path]) => path));
 
     expect(paths.filter((path) => path.startsWith('/api/v1'))).toEqual([]);
-    expect(paths).toHaveLength(5);
+    expect(new Set(paths)).toEqual(expectedPaths);
   });
 
-  it('describes the 401 response of every task endpoint', () => {
-    const taskPaths = Object.keys(spec.paths).filter((path) => path.startsWith('/api/tasks'));
+  it('describes the 401 response of every protected endpoint', () => {
+    const protectedPaths = Object.keys(spec.paths).filter((path) =>
+      protectedPrefixes.some((prefix) => path.startsWith(prefix))
+    );
 
-    for (const path of taskPaths) {
+    for (const path of protectedPaths) {
       for (const operation of Object.values(spec.paths[path])) {
         if (operation && typeof operation === 'object' && 'responses' in operation) {
           expect(operation.responses).toHaveProperty('401');
