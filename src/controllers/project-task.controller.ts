@@ -1,15 +1,15 @@
 import { Request, Response } from 'express';
-import mongoose from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { Project } from '../models/project.model';
 import { Task } from '../models/task.model';
 import { User } from '../models/user.model';
 import { sendError } from '../utils/sendError';
 
-// Finds the project only if it belongs to the company of the user.
+// Finds the project only if it belongs to the given company.
 // A project of another company looks the same as a missing one, so ids cannot be probed.
-const findProjectOfUser = async (userCompanyId: unknown, projectId: string) => {
+const findProjectOfCompany = async (companyId: Types.ObjectId, projectId: string) => {
   if (!mongoose.isValidObjectId(projectId)) return null;
-  return Project.findOne({ _id: projectId, companyId: userCompanyId });
+  return Project.findOne({ _id: projectId, companyId });
 };
 
 // Create a task inside a project of the company of the logged-in user.
@@ -22,7 +22,7 @@ export const createProjectTask = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    const project = await findProjectOfUser(user.companyId, req.params.projectId);
+    const project = await findProjectOfCompany(user.companyId, String(req.params.projectId));
 
     if (!project) {
       res.status(404).json({ success: false, message: 'Project not found' });
@@ -35,7 +35,7 @@ export const createProjectTask = async (req: Request, res: Response): Promise<vo
     if (assigneeId !== undefined) {
       const assigneeIsMember =
         mongoose.isValidObjectId(assigneeId) &&
-        (await User.exists({ _id: assigneeId, companyId: project.companyId }));
+        (await User.exists({ _id: assigneeId, companyId: user.companyId }));
 
       if (!assigneeIsMember) {
         res.status(400).json({ success: false, message: 'Assignee must be a member of your company' });
@@ -70,7 +70,7 @@ export const listProjectTasks = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const project = await findProjectOfUser(user.companyId, req.params.projectId);
+    const project = await findProjectOfCompany(user.companyId, String(req.params.projectId));
 
     if (!project) {
       res.status(404).json({ success: false, message: 'Project not found' });
