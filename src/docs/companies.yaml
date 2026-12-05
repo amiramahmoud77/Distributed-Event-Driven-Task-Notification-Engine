@@ -134,3 +134,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /api/companies/me/members:
+    post:
+      summary: Add a member to my company
+      description: >
+        Adds an existing user to the company of the logged-in user, found by email
+        (spaces and letter case are ignored). Only the owner of the company can do this.
+        A user belongs to only one company, so someone who is already in a company gets a 409.
+      tags: [Companies]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  example: sara@example.com
+      responses:
+        '201':
+          description: The user joined the company.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/CompanyMember'
+        '400':
+          description: The email is missing or empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The logged-in user is not the owner of a company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No user has this email.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The user already belongs to a company.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'

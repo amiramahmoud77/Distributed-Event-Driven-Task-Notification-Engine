@@ -58,3 +58,44 @@ export const getMyCompany = async (req: Request, res: Response): Promise<void> =
     sendError(res, error);
   }
 };
+
+// Add an existing user to the company of the logged-in user. Only the owner can do this.
+export const addMember = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const email = String(req.body.email ?? '').trim().toLowerCase();
+
+    if (!email) {
+      res.status(400).json({ success: false, message: 'Email is required' });
+      return;
+    }
+
+    const company = await Company.findOne({ ownerId: req.user?.id });
+
+    if (!company) {
+      res.status(403).json({ success: false, message: 'Only the owner of a company can add members' });
+      return;
+    }
+
+    // Like creating a company, this is one step in the database: it only works while
+    // the user has no company, so a user can never end up in two.
+    const member = await User.findOneAndUpdate(
+      { email, companyId: { $exists: false } },
+      { companyId: company._id },
+      { returnDocument: 'after' }
+    ).select('name email role');
+
+    if (!member) {
+      const exists = await User.exists({ email });
+
+      res.status(exists ? 409 : 404).json({
+        success: false,
+        message: exists ? 'This user already belongs to a company' : 'No user found with this email',
+      });
+      return;
+    }
+
+    res.status(201).json({ success: true, data: member });
+  } catch (error) {
+    sendError(res, error);
+  }
+};
