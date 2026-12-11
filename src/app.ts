@@ -52,7 +52,9 @@ app.get('/health', (_req, res) => {
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  // The number of requests one address can make in the window. RATE_LIMIT_MAX can change it,
+  // for example in tests that send many requests. It defaults to 100.
+  max: Number(process.env.RATE_LIMIT_MAX) || 100,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
